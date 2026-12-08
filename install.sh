@@ -3,66 +3,137 @@
 set -eu
 
 PROJECT_DIR=$(CDPATH= cd -- "$(dirname -- "$0")" && pwd)
+CYAN='\033[1;36m'
+RESET='\033[0m'
 
-cyan='\033[1;36m'
-reset='\033[0m'
-
-printf "${cyan}  TermFrame Installer\n${reset}\n"
+printf "${CYAN}  TermFrame Installer\n${RESET}\n"
 
 confirm() {
-      printf "%s [y/N] " "$1"
-          read answer
-              case "$answer" in
-                        y|Y|yes|YES|s|S|sim|SIM) return 0 ;;
-                                *) return 1 ;;
-                                    esac
-                                  }
+    printf "%s [y/N] " "$1"
+    read -r answer || answer=""
+    case "$answer" in
+        y|Y|yes|YES|s|S|sim|SIM) return 0 ;;
+        *) return 1 ;;
+    esac
+}
 
-                                install_packages() {
-                                      if command -v apk >/dev/null 2>&1; then
-                                                if confirm "Install Python and pip using apk?"; then
-                                                              apk add python3 py3-pip py3-virtualenv
-                                                                      fi
-                                                                          elif command -v pkg >/dev/null 2>&1; then
-                                                                                    if confirm "Install Python using pkg?"; then
-                                                                                                  pkg install python -y
-                                                                                                          fi
-                                                                                                              else
-                                                                                                                        echo "Unsupported package manager."
-                                                                                                                                exit 1
-                                                                                                                                    fi
-                                                                                                                                  }
+install_package() {
+    package="$1"
 
-                                                                                                                                echo "Checking Python..."
+    if command -v apk >/dev/null 2>&1; then
+        apk add "$package"
+    elif command -v pkg >/dev/null 2>&1; then
+        pkg install "$package" -y
+    else
+        echo "Unsupported package manager."
+        return 1
+    fi
+}
 
-                                                                                                                                if ! command -v python3 >/dev/null 2>&1; then
-                                                                                                                                      install_packages
-                                                                                                                                fi
+echo "Checking Python..."
 
-                                                                                                                                if ! command -v python3 >/dev/null 2>&1; then
-                                                                                                                                      echo "Python 3 is still missing."
-                                                                                                                                          exit 1
-                                                                                                                                fi
+if ! command -v python3 >/dev/null 2>&1; then
+    if confirm "Install Python 3?"; then
+        if command -v apk >/dev/null 2>&1; then
+            apk add python3 py3-pip py3-virtualenv
+        else
+            pkg install python -y
+        fi
+    else
+        echo "Python 3 is required."
+        exit 1
+    fi
+fi
 
-                                                                                                                                echo "Checking pip..."
+if ! command -v python3 >/dev/null 2>&1; then
+    echo "Python installation failed."
+    exit 1
+fi
 
-                                                                                                                                if ! python3 -m pip --version >/dev/null 2>&1; then
-                                                                                                                                      install_packages
-                                                                                                                                fi
+echo "Checking Fastfetch..."
 
-                                                                                                                                if ! python3 -m pip --version >/dev/null 2>&1; then
-                                                                                                                                      echo "pip is still missing."
-                                                                                                                                          exit 1
-                                                                                                                                fi
+if ! command -v fastfetch >/dev/null 2>&1; then
+    if confirm "Install Fastfetch?"; then
+        install_package fastfetch
+    else
+        echo "Fastfetch is required."
+        exit 1
+    fi
+fi
 
-                                                                                                                                echo "Creating virtual environment..."
+if ! command -v fastfetch >/dev/null 2>&1; then
+    echo "Fastfetch installation failed."
+    exit 1
+fi
 
-                                                                                                                                python3 -m venv "$PROJECT_DIR/.venv"
+echo "Creating virtual environment..."
 
-                                                                                                                                echo "Installing TermFrame dependencies..."
+if [ ! -x "$PROJECT_DIR/.venv/bin/python" ]; then
+    python3 -m venv "$PROJECT_DIR/.venv"
+fi
 
-                                                                                                                                "$PROJECT_DIR/.venv/bin/python" -m pip install -r "$PROJECT_DIR/requirements.txt"
+echo "Installing TermFrame dependencies..."
 
-                                                                                                                                echo
-                                                                                                                                echo "TermFrame installation completed!"
+"$PROJECT_DIR/.venv/bin/python" -m pip install -r "$PROJECT_DIR/requirements.txt"
 
+echo "Detecting shell..."
+
+PARENT_SHELL=$(cat "/proc/$PPID/comm" 2>/dev/null || true)
+PARENT_SHELL=${PARENT_SHELL##*/}
+PARENT_SHELL=${PARENT_SHELL#-}
+
+case "$PARENT_SHELL" in
+    zsh|bash|ash)
+        SHELL_NAME=$PARENT_SHELL
+        ;;
+    *)
+        SHELL_NAME=${SHELL##*/}
+        ;;
+esac
+
+case "$SHELL_NAME" in
+    zsh)
+        RC_FILE="$HOME/.zshrc"
+        ;;
+    bash)
+        RC_FILE="$HOME/.bashrc"
+        ;;
+    ash|sh)
+        RC_FILE="$HOME/.profile"
+        ;;
+    *)
+        echo "Unsupported shell: $SHELL_NAME"
+        exit 1
+        ;;
+esac
+
+if [ "$SHELL_NAME" = "zsh" ]; then
+    if [ -d "$HOME/.oh-my-zsh" ]; then
+        echo "Oh My Zsh detected."
+    else
+        echo "Oh My Zsh not detected. Using regular Zsh."
+    fi
+fi
+
+if [ ! -f "$RC_FILE" ]; then
+    touch "$RC_FILE"
+fi
+
+if grep -Fq '# >>> TermFrame >>>' "$RC_FILE"; then
+    echo "TermFrame shell integration already exists."
+else
+    cp -p "$RC_FILE" "$RC_FILE.termframe.bak"
+
+    {
+        printf '\n# >>> TermFrame >>>\n'
+        printf "export TERMFRAME_DIR='%s'\n" "$PROJECT_DIR"
+        printf '. "$TERMFRAME_DIR/shell/termframe.sh"\n'
+        printf '# <<< TermFrame <<<\n'
+    } >> "$RC_FILE"
+
+    echo "Shell integration installed in $RC_FILE."
+fi
+
+echo
+echo "TermFrame installation completed!"
+echo "Restart your shell or run: . \"$RC_FILE\""
