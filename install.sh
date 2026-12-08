@@ -17,11 +17,25 @@ confirm() {
     esac
 }
 
+run_apt() {
+    if [ "$(id -u)" -eq 0 ]; then
+        apt-get "$@"
+    elif command -v sudo >/dev/null 2>&1; then
+        sudo apt-get "$@"
+    else
+        echo "APT requires root privileges or sudo."
+        return 1
+    fi
+}
+
 install_package() {
     package="$1"
 
     if command -v apk >/dev/null 2>&1; then
         apk add "$package"
+    elif command -v apt-get >/dev/null 2>&1; then
+        run_apt update
+        run_apt install -y "$package"
     elif command -v pkg >/dev/null 2>&1; then
         pkg install "$package" -y
     else
@@ -36,7 +50,10 @@ if ! command -v python3 >/dev/null 2>&1; then
     if confirm "Install Python 3?"; then
         if command -v apk >/dev/null 2>&1; then
             apk add python3 py3-pip py3-virtualenv
-        else
+        elif command -v apt-get >/dev/null 2>&1; then
+            run_apt update
+            run_apt install -y python3 python3-pip python3-venv
+        elif command -v pkg >/dev/null 2>&1; then
             pkg install python -y
         fi
     else
