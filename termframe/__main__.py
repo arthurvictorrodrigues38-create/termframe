@@ -1,6 +1,7 @@
 """TermFrame command-line interface."""
 
 import subprocess
+from pathlib import Path
 import sys
 
 from rich.console import Console
@@ -10,7 +11,16 @@ from rich.text import Text
 
 def main():
     result = subprocess.run(
-        ["fastfetch", "--logo-type", "small", "--logo", "alpine"],
+        [
+            "fastfetch",
+            "--pipe", "false",
+            "--logo-type", "file",
+            "--logo", str(Path(__file__).resolve().parent.parent / "assets" / "termframe.txt"),
+            "--logo-color-1", "95",
+            "--logo-color-2", "35",
+            "--logo-color-3", "94",
+            "--logo-color-4", "96",
+        ],
         capture_output=True,
         text=True,
     )
