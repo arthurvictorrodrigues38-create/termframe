@@ -64,6 +64,12 @@ python3 -m venv .venv
 .venv/bin/python -m pip install -r requirements.txt
 ```
 
+## Tested distributions
+
+- Alpine Linux 3.24
+- Debian 13
+- Ubuntu 26.04
+
 ## Status
 
 Early development. APIs and features may change.
