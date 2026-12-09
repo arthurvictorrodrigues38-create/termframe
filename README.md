@@ -69,6 +69,7 @@ python3 -m venv .venv
 - Alpine Linux 3.24
 - Debian 13
 - Ubuntu 26.04
+- Ubuntu 24.04
 
 ## Status
 
