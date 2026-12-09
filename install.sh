@@ -100,7 +100,7 @@ PARENT_SHELL=${PARENT_SHELL##*/}
 PARENT_SHELL=${PARENT_SHELL#-}
 
 case "$PARENT_SHELL" in
-    zsh|bash|ash)
+    zsh|bash|ash|fish)
         SHELL_NAME=$PARENT_SHELL
         ;;
     *)
@@ -114,6 +114,9 @@ case "$SHELL_NAME" in
         ;;
     bash)
         RC_FILE="$HOME/.bashrc"
+        ;;
+    fish)
+        FISH_FUNCTION="$HOME/.config/fish/functions/ff.fish"
         ;;
     ash|sh)
         RC_FILE="$HOME/.profile"
@@ -131,26 +134,34 @@ if [ "$SHELL_NAME" = "zsh" ]; then
         echo "Oh My Zsh not detected. Using regular Zsh."
     fi
 fi
-
-if [ ! -f "$RC_FILE" ]; then
-    touch "$RC_FILE"
-fi
-
-if grep -Fq '# >>> TermFrame >>>' "$RC_FILE"; then
-    echo "TermFrame shell integration already exists."
+if [ "$SHELL_NAME" = "fish" ]; then
+    mkdir -p "$HOME/.config/fish/functions" "$HOME/.config/fish/conf.d"
+    cp "$PROJECT_DIR/shell/fish/ff.fish" "$FISH_FUNCTION"
+    printf "set -gx TERMFRAME_DIR \"%s\"\n" "$PROJECT_DIR" > "$HOME/.config/fish/conf.d/termframe.fish"
+    echo "Fish integration installed."
 else
-    cp -p "$RC_FILE" "$RC_FILE.termframe.bak"
+    if [ ! -f "$RC_FILE" ]; then
+        touch "$RC_FILE"
+    fi
 
-    {
-        printf '\n# >>> TermFrame >>>\n'
-        printf "export TERMFRAME_DIR='%s'\n" "$PROJECT_DIR"
-        printf '. "$TERMFRAME_DIR/shell/termframe.sh"\n'
-        printf '# <<< TermFrame <<<\n'
-    } >> "$RC_FILE"
-
-    echo "Shell integration installed in $RC_FILE."
+    if grep -Fq '# >>> TermFrame >>>' "$RC_FILE"; then
+        echo "TermFrame shell integration already exists."
+    else
+        cp -p "$RC_FILE" "$RC_FILE.termframe.bak"
+        {
+            printf '\n# >>> TermFrame >>>\n'
+            printf "export TERMFRAME_DIR='%s'\n" "$PROJECT_DIR"
+            printf '. "$TERMFRAME_DIR/shell/termframe.sh"\n'
+            printf '# <<< TermFrame <<<\n'
+        } >> "$RC_FILE"
+        echo "Shell integration installed in $RC_FILE."
+    fi
 fi
 
 echo
 echo "TermFrame installation completed!"
-echo "Restart your shell or run: . \"$RC_FILE\""
+if [ "$SHELL_NAME" = "fish" ]; then
+    echo "Restart Fish to use ff."
+else
+    echo "Restart your shell or run: . \"$RC_FILE\""
+fi
