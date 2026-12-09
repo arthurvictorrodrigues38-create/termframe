@@ -13,7 +13,7 @@ TermFrame displays system information from Fastfetch inside a styled Rich panel.
 - Alpine Linux logo
 - Python virtual environment
 - Shell integration through `ff`
-- Zsh integration (Bash and Ash planned)
+- Zsh and Bash integration (Ash planned)
 - Linux, Alpine and Termux environments
 
 ## Requirements
