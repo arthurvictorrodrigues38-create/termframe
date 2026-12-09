@@ -13,8 +13,8 @@ def main():
     result = subprocess.run(
         [
             "fastfetch",
-            "--pipe", "false",
-            "--logo-type", "file",
+            "--pipe", "false", "--percent-type", "2",
+            "--logo-type", "file", "--logo-padding-right", "1",
             "--logo", str(Path(__file__).resolve().parent.parent / "assets" / "termframe.txt"),
             "--logo-color-1", "95",
             "--logo-color-2", "35",
